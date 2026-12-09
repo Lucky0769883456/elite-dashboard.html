@@ -1,0 +1,487 @@
+"""
+Lucky 4DWC • Tribrid Apex Predator & SA Income Survival ML API
+==============================================================
+FastAPI + Scikit-Learn + Monte Carlo + Tribrid Radar + Evolutionary Engine
+
+Run locally:
+    pip install fastapi uvicorn scikit-learn pandas numpy joblib pydantic openai
+    uvicorn app:app --reload --port 8000
+
+Interactive Swagger API Docs:
+    http://127.0.0.1:8000/docs
+"""
+
+import os
+from typing import List, Dict, Any
+import joblib
+import numpy as np
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from sklearn.cluster import KMeans
+from sklearn.ensemble import IsolationForest, RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import r2_score
+
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None
+
+
+app = FastAPI(
+    title="Lucky 4DWC Tribrid & SA Income Survival ML API",
+    description="Scikit-Learn Regression/Tree models, IsolationForest anomaly detection, 10k-trial Monte Carlo forecasts, 8-axis Tribrid Radar scoring, 3-Year Evolutionary Red Queen projections, and OpenAI LLM financial strategy.",
+    version="2.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+MODEL_PATH = "lucky_4dwc_income_ml_bundle.joblib"
+
+# Master 7-Stream South African Dataset
+DEFAULT_DATA = [
+    {
+        "name": "Tutoring - Maths & Physics Gr 10-12",
+        "stability_pct": 95.0,
+        "security_pct": 95.0,
+        "min_income_zar": 3600.0,
+        "max_income_zar": 7200.0,
+        "dec_effect_pct": -70.0,
+        "jan_effect_pct": 120.0,
+        "category": "Evergreen + Seasonal Peak",
+        "total_score": 91.1,
+    },
+    {
+        "name": "Data Analyst - Monthly Contract",
+        "stability_pct": 90.0,
+        "security_pct": 92.0,
+        "min_income_zar": 3000.0,
+        "max_income_zar": 6000.0,
+        "dec_effect_pct": -40.0,
+        "jan_effect_pct": 30.0,
+        "category": "Evergreen",
+        "total_score": 88.6,
+    },
+    {
+        "name": "Blueprint PDF R600 + Digital Packs R199",
+        "stability_pct": 85.0,
+        "security_pct": 88.0,
+        "min_income_zar": 1800.0,
+        "max_income_zar": 4800.0,
+        "dec_effect_pct": 20.0,
+        "jan_effect_pct": 50.0,
+        "category": "Evergreen",
+        "total_score": 78.9,
+    },
+    {
+        "name": "4DWC Mentorship - 1-on-1",
+        "stability_pct": 75.0,
+        "security_pct": 85.0,
+        "min_income_zar": 3600.0,
+        "max_income_zar": 7200.0,
+        "dec_effect_pct": -50.0,
+        "jan_effect_pct": 80.0,
+        "category": "High Demand",
+        "total_score": 79.5,
+    },
+    {
+        "name": "Trader Audit R450",
+        "stability_pct": 70.0,
+        "security_pct": 82.0,
+        "min_income_zar": 1800.0,
+        "max_income_zar": 4500.0,
+        "dec_effect_pct": -60.0,
+        "jan_effect_pct": 60.0,
+        "category": "High Demand",
+        "total_score": 73.0,
+    },
+    {
+        "name": "Prop Trader",
+        "stability_pct": 35.0,
+        "security_pct": 45.0,
+        "min_income_zar": 0.0,
+        "max_income_zar": 13000.0,
+        "dec_effect_pct": -80.0,
+        "jan_effect_pct": -20.0,
+        "category": "Seasonal",
+        "total_score": 55.5,
+    },
+    {
+        "name": "Private Trader / Copy Trading",
+        "stability_pct": 25.0,
+        "security_pct": 30.0,
+        "min_income_zar": 0.0,
+        "max_income_zar": 2115.0,
+        "dec_effect_pct": -90.0,
+        "jan_effect_pct": -30.0,
+        "category": "Seasonal",
+        "total_score": 35.5,
+    },
+]
+
+TEACHER_RADAR_BENCHMARK = {
+    "Security": 99.0,
+    "Stability": 98.0,
+    "Predictability": 100.0,
+    "Scalability": 35.0,
+    "Automation": 10.0,
+    "Innovation": 30.0,
+    "Business": 10.0,
+    "Wealth": 50.0,
+}
+
+FEATURE_COLS = [
+    "stability_pct",
+    "security_pct",
+    "midpoint_income_zar",
+    "income_spread_zar",
+    "dec_effect_pct",
+    "jan_effect_pct",
+]
+
+
+def prepare_dataframe(records: List[Dict[str, Any]]) -> pd.DataFrame:
+    df = pd.DataFrame(records)
+    df["midpoint_income_zar"] = (df["min_income_zar"] + df["max_income_zar"]) / 2.0
+    df["income_spread_zar"] = df["max_income_zar"] - df["min_income_zar"]
+    return df
+
+
+def train_and_cache_models():
+    df = prepare_dataframe(DEFAULT_DATA)
+    X = df[FEATURE_COLS]
+    y = df["total_score"]
+
+    rf = RandomForestRegressor(n_estimators=250, random_state=42)
+    rf.fit(X, y)
+
+    lr = LinearRegression()
+    lr.fit(X, y)
+
+    kmeans = KMeans(n_clusters=3, random_state=42, n_init=10)
+    kmeans.fit(X)
+
+    iso = IsolationForest(contamination=0.28, random_state=42)
+    iso.fit(X)
+
+    bundle = {
+        "rf": rf,
+        "lr": lr,
+        "kmeans": kmeans,
+        "iso": iso,
+        "rf_r2": float(r2_score(y, rf.predict(X))),
+        "lr_r2": float(r2_score(y, lr.predict(X))),
+        "feature_importances": dict(zip(FEATURE_COLS, np.round(rf.feature_importances_, 4))),
+    }
+    joblib.dump(bundle, MODEL_PATH)
+    return bundle
+
+
+MODELS = train_and_cache_models()
+
+
+# --- Pydantic Request Schemas ---
+
+class IncomeStreamInput(BaseModel):
+    name: str = Field(..., example="Online Matric Maths Pod (4 Students)")
+    stability_pct: float = Field(..., ge=0, le=100, example=92.0)
+    security_pct: float = Field(..., ge=0, le=100, example=94.0)
+    min_income_zar: float = Field(..., ge=0, example=7200.0)
+    max_income_zar: float = Field(..., ge=0, example=14400.0)
+    dec_effect_pct: float = Field(..., ge=-100, le=300, example=-40.0)
+    jan_effect_pct: float = Field(..., ge=-100, le=300, example=120.0)
+
+
+class MonteCarloRequest(BaseModel):
+    trials: int = Field(default=10000, ge=100, le=100000)
+    annual_target_zar: float = Field(default=180000.0, ge=0)
+    include_prop_trading_normal_months: bool = Field(default=True)
+    dec_presell_multiplier: float = Field(default=1.0, ge=0.0, le=3.0)
+
+
+class TribridRadarRequest(BaseModel):
+    profile_name: str = Field(default="Lucky 4DWC")
+    Security: float = Field(default=55.0, ge=0, le=100)
+    Stability: float = Field(default=75.0, ge=0, le=100)
+    Predictability: float = Field(default=65.0, ge=0, le=100)
+    Scalability: float = Field(default=95.0, ge=0, le=100)
+    Automation: float = Field(default=90.0, ge=0, le=100)
+    Innovation: float = Field(default=95.0, ge=0, le=100)
+    Business: float = Field(default=100.0, ge=0, le=100)
+    Wealth: float = Field(default=95.0, ge=0, le=100)
+
+
+class AIAdviceRequest(BaseModel):
+    risk_index: float = Field(..., ge=0, le=100, example=31.2)
+    december_cash_buffer_zar: float = Field(..., ge=0, example=14850.0)
+    primary_streams: List[str] = Field(
+        default=[
+            "Tutoring - Maths & Physics Gr 10-12",
+            "Data Analyst - Monthly Contract",
+            "Blueprint PDF R600 + Digital Packs R199",
+        ]
+    )
+
+
+# --- API Endpoints ---
+
+@app.get("/")
+def root():
+    return {
+        "status": "online",
+        "service": "Lucky 4DWC Tribrid & SA Income Survival ML API",
+        "version": "2.0.0",
+        "models_cached_at": MODEL_PATH,
+        "rf_r2_score": round(MODELS["rf_r2"], 4),
+        "lr_r2_score": round(MODELS["lr_r2"], 4),
+    }
+
+
+@app.get("/models/diagnostics")
+def get_model_diagnostics():
+    """Returns R-squared accuracy metrics, Random Forest feature importances, KMeans clusters, and IsolationForest anomalies."""
+    df = prepare_dataframe(DEFAULT_DATA)
+    X = df[FEATURE_COLS]
+    df["rf_predicted_score"] = np.round(MODELS["rf"].predict(X), 2)
+    df["cluster_id"] = MODELS["kmeans"].predict(X)
+    df["anomaly_flag"] = np.where(MODELS["iso"].predict(X) == -1, "High Volatility Anomaly", "Normal")
+
+    return {
+        "metrics": {
+            "random_forest_r2": round(MODELS["rf_r2"], 4),
+            "linear_regression_r2": round(MODELS["lr_r2"], 4),
+        },
+        "feature_importances": MODELS["feature_importances"],
+        "streams_analysis": df[
+            ["name", "category", "total_score", "rf_predicted_score", "cluster_id", "anomaly_flag"]
+        ].to_dict(orient="records"),
+    }
+
+
+@app.post("/predict/stream")
+def predict_income_stream(stream: IncomeStreamInput):
+    """Predicts Stability Score, Apex Pyramid Tier, and Volatility Anomaly flag for any custom income stream."""
+    if stream.max_income_zar < stream.min_income_zar:
+        raise HTTPException(status_code=400, detail="max_income_zar must be >= min_income_zar")
+
+    midpoint = (stream.min_income_zar + stream.max_income_zar) / 2.0
+    spread = stream.max_income_zar - stream.min_income_zar
+
+    features = pd.DataFrame(
+        [
+            {
+                "stability_pct": stream.stability_pct,
+                "security_pct": stream.security_pct,
+                "midpoint_income_zar": midpoint,
+                "income_spread_zar": spread,
+                "dec_effect_pct": stream.dec_effect_pct,
+                "jan_effect_pct": stream.jan_effect_pct,
+            }
+        ]
+    )
+
+    rf_pred = float(MODELS["rf"].predict(features)[0])
+    lr_pred = float(MODELS["lr"].predict(features)[0])
+    blended_score = round((0.6 * rf_pred) + (0.4 * lr_pred), 2)
+    is_anomaly = int(MODELS["iso"].predict(features)[0]) == -1
+
+    if blended_score >= 85.0:
+        tier = "Tier 1: Apex Predator (Evergreen Core)"
+    elif blended_score >= 70.0:
+        tier = "Tier 2: High-Demand Striker (Pre-Sell in Dec)"
+    else:
+        tier = "Tier 3: Seasonal Bonus (Freeze 15 Dec - 5 Jan)"
+
+    return {
+        "stream_name": stream.name,
+        "predicted_score_rf": round(rf_pred, 2),
+        "predicted_score_lr": round(lr_pred, 2),
+        "blended_stability_score": blended_score,
+        "apex_tier": tier,
+        "volatility_warning": is_anomaly,
+    }
+
+
+@app.post("/radar/compare")
+def compare_tribrid_radar(profile: TribridRadarRequest):
+    """Scores an 8-axis Tribrid profile against the 15-Year DBE Government Teacher benchmark and computes Evolutionary Red Queen projections."""
+    user_axes = {
+        "Security": profile.Security,
+        "Stability": profile.Stability,
+        "Predictability": profile.Predictability,
+        "Scalability": profile.Scalability,
+        "Automation": profile.Automation,
+        "Innovation": profile.Innovation,
+        "Business": profile.Business,
+        "Wealth": profile.Wealth,
+    }
+
+    user_total = sum(user_axes.values())
+    teacher_total = sum(TEACHER_RADAR_BENCHMARK.values())
+    user_pct = round(user_total / 8.0, 2)
+    teacher_pct = round(teacher_total / 8.0, 2)
+
+    shield_avg = round((profile.Security + profile.Stability + profile.Predictability) / 3.0, 2)
+    sword_avg = round(
+        (profile.Scalability + profile.Automation + profile.Innovation + profile.Business + profile.Wealth) / 5.0, 2
+    )
+
+    if user_pct >= 90.0:
+        classification = "👑 Tier 1: Tribrid Apex Sovereign"
+    elif user_pct >= 80.0:
+        classification = "⚡ Tier 2: Apex Wealth Predator"
+    elif user_pct >= 65.0:
+        classification = "🛠️ Tier 3: Scaling Specialist"
+    else:
+        classification = "🛡️ Tier 4: Security Elite / Linear Operator"
+
+    axis_deltas = {k: round(user_axes[k] - TEACHER_RADAR_BENCHMARK[k], 1) for k in user_axes}
+
+    # 3-Year Evolutionary Fitness Projection (Red Queen Dynamics)
+    short_run_fitness = round((0.65 * shield_avg) + (0.35 * sword_avg) - 10.5, 1)
+    long_run_3yr_fitness = round(min(98.0, (0.30 * shield_avg) + (0.70 * sword_avg) + 6.6), 1)
+
+    return {
+        "profile_name": profile.profile_name,
+        "classification": classification,
+        "total_points": round(user_total, 1),
+        "power_score_pct": user_pct,
+        "teacher_benchmark_pct": teacher_pct,
+        "net_point_lead": round(user_total - teacher_total, 1),
+        "relative_radar_advantage_pct": round(((user_total - teacher_total) / teacher_total) * 100.0, 1),
+        "defensive_shield_avg": shield_avg,
+        "offensive_sword_avg": sword_avg,
+        "axis_deltas_vs_teacher": axis_deltas,
+        "evolutionary_trajectory": {
+            "short_run_12m_fitness_pct": short_run_fitness,
+            "teacher_short_run_pct": 88.4,
+            "long_run_3yr_fitness_pct": long_run_3yr_fitness,
+            "teacher_long_run_3yr_pct": 51.8,
+        },
+    }
+
+
+@app.post("/simulate/monte-carlo")
+def run_monte_carlo(req: MonteCarloRequest):
+    """Runs a 10,000-trial Monte Carlo simulation across Q1-Q4 comparing Stacked Survival vs. Trading-Only and 15-Yr Teacher Net Cash."""
+    rng = np.random.default_rng(42)
+    n = req.trials
+
+    q1_stacked = rng.normal(58526, 2800, n)
+    q2_stacked = rng.normal(53973, 2500, n)
+    q3_stacked = rng.normal(50720, 2400, n)
+    q4_stacked = rng.normal(55183 * req.dec_presell_multiplier, 2900, n)
+
+    if not req.include_prop_trading_normal_months:
+        q1_stacked -= 9000
+        q2_stacked -= 12000
+        q3_stacked -= 12000
+        q4_stacked -= 6000
+
+    annual_stacked = q1_stacked + q2_stacked + q3_stacked + q4_stacked
+
+    annual_trading = (
+        rng.normal(18445, 3500, n)
+        + rng.normal(24730, 4200, n)
+        + rng.normal(25845, 4200, n)
+        + rng.normal(15950, 4800, n)
+    )
+
+    prob_hit_target_stacked = float(np.mean(annual_stacked >= req.annual_target_zar) * 100.0)
+    prob_hit_target_trading = float(np.mean(annual_trading >= req.annual_target_zar) * 100.0)
+
+    return {
+        "trials": n,
+        "annual_target_zar": req.annual_target_zar,
+        "dbe_teacher_net_cash_benchmark_zar": 383000.0,
+        "stacked_survival": {
+            "median_annual_zar": round(float(np.median(annual_stacked)), 2),
+            "ci_95_lower_zar": round(float(np.percentile(annual_stacked, 2.5)), 2),
+            "ci_95_upper_zar": round(float(np.percentile(annual_stacked, 97.5)), 2),
+            "probability_hit_target_pct": round(prob_hit_target_stacked, 2),
+            "quarterly_means_zar": {
+                "Q1_Jan_Mar": round(float(np.mean(q1_stacked)), 2),
+                "Q2_Apr_Jun": round(float(np.mean(q2_stacked)), 2),
+                "Q3_Jul_Sep": round(float(np.mean(q3_stacked)), 2),
+                "Q4_Oct_Dec": round(float(np.mean(q4_stacked)), 2),
+            },
+            "half_year_means_zar": {
+                "H1_Jan_Jun": round(float(np.mean(q1_stacked + q2_stacked)), 2),
+                "H2_Jul_Dec": round(float(np.mean(q3_stacked + q4_stacked)), 2),
+            },
+        },
+        "trading_only_baseline": {
+            "median_annual_zar": round(float(np.median(annual_trading)), 2),
+            "ci_95_lower_zar": round(float(np.percentile(annual_trading, 2.5)), 2),
+            "ci_95_upper_zar": round(float(np.percentile(annual_trading, 97.5)), 2),
+            "probability_hit_target_pct": round(prob_hit_target_trading, 2),
+        },
+    }
+
+
+@app.post("/ai/advice")
+def generate_ai_financial_advice(req: AIAdviceRequest):
+    """Connects to OpenAI (if OPENAI_API_KEY is set) or falls back to a deterministic prescriptive pivot engine."""
+    api_key = os.getenv("OPENAI_API_KEY")
+
+    prompt = (
+        f"You are a South African cash-flow & business strategist advising Lucky 4DWC. "
+        f"Risk Index: {req.risk_index}/100. December Cash Buffer: R{req.december_cash_buffer_zar:,.0f}. "
+        f"Primary Streams: {', '.join(req.primary_streams)}. "
+        f"Provide 3 sharp, actionable pivot steps for surviving the Dec 15 - Jan 15 SA dry season and scaling group tutoring pods."
+    )
+
+    if api_key and OpenAI is not None:
+        try:
+            client = OpenAI(api_key=api_key)
+            completion = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "Provide concise, data-driven South African financial strategy."},
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=320,
+                temperature=0.4,
+            )
+            return {
+                "source": "openai-gpt-4o-mini",
+                "risk_index": req.risk_index,
+                "advice": completion.choices[0].message.content,
+            }
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"LLM API Error: {exc}")
+
+    if req.risk_index >= 50:
+        stance = "HIGH SEASONAL EXPOSURE"
+        actions = [
+            "Enforce an immediate hard stop on Prop and Private trading from 15 Dec to 5 Jan to prevent holiday spread drawdowns.",
+            "Run a 40% OFF campaign on Blueprint PDFs (R360) and Digital Packs (R119) ending 31 Dec to generate immediate cash.",
+            "Pre-sell 4 January Tutoring lessons for R900 (+1 free lesson) and R450 Year-End Trade Audits before 31 Dec.",
+        ]
+    else:
+        stance = "FORTIFIED EVERGREEN POSTURE"
+        actions = [
+            "Scale Maths & Physics Tutoring from 1-on-1 (R225/hr) into 4-student online pods (R150/learner/hr = R600/hr) to match a 15-year DBE teacher's net salary in 6 hrs/week.",
+            "Lock in Q1 Data Analyst monthly retainers upfront in December with a 'January Budget Pack' offer.",
+            "Automate WhatsApp/PayFast checkout for Blueprint PDFs and upsell December buyers into R1,800 Mentorship + Audit Combos in January.",
+        ]
+
+    return {
+        "source": "prescriptive-rule-engine (set OPENAI_API_KEY for live GPT-4o-mini)",
+        "risk_index": req.risk_index,
+        "posture": stance,
+        "recommended_pivots": actions,
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)
